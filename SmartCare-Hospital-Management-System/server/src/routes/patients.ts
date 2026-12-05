@@ -1,6 +1,7 @@
 
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import { protect, allowRoles } from '../middleware/auth.js';
 
@@ -18,6 +19,86 @@ router.get(
         .sort({ createdAt: -1 });
 
       res.json({ success: true, data });
+    } catch (e) {
+      next(e);
+    }
+  }
+);
+
+// Add new patient (Admin only)
+router.post(
+  '/',
+  protect,
+  allowRoles('admin'),
+  async (req, res, next) => {
+    try {
+      const name = String(req.body.name || '').trim();
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const phone = String(req.body.phone || '').trim();
+      const password = String(req.body.password || '');
+
+      if (!name || name.length < 2 || name.length > 80) {
+        return res.status(400).json({
+          success: false,
+          message: 'Name must be between 2 and 80 characters'
+        });
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid email'
+        });
+      }
+
+      if (phone.length > 20) {
+        return res.status(400).json({
+          success: false,
+          message: 'Phone number is too long'
+        });
+      }
+
+      if (password.length < 8) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must be at least 8 characters'
+        });
+      }
+
+      const existingUser = await User.findOne({ email });
+
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message: 'This email is already registered'
+        });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      const patient = await User.create({
+        name,
+        email,
+        phone,
+        passwordHash,
+        role: 'patient',
+        status: 'active'
+      });
+
+      const data = {
+        _id: patient._id,
+        name: patient.name,
+        email: patient.email,
+        phone: patient.phone,
+        status: patient.status,
+        createdAt: patient.createdAt
+      };
+
+      res.status(201).json({
+        success: true,
+        message: 'Patient added successfully',
+        data
+      });
     } catch (e) {
       next(e);
     }
