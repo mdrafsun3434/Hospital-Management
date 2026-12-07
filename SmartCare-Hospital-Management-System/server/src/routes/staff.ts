@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import Notification from '../models/Notification.js';
 import { protect, allowRoles } from '../middleware/auth.js';
 
 const router = Router();
@@ -54,6 +55,23 @@ router.post('/', protect, allowRoles('admin'), async (req, res, next) => {
       status: 'active'
     });
 
+    // Notify all active admins
+    const admins = await User.find({
+      role: 'admin',
+      status: 'active'
+    }).select('_id');
+
+    if (admins.length > 0) {
+      await Notification.insertMany(
+        admins.map(admin => ({
+          userId: admin._id,
+          title: 'New Staff Added',
+          message: `নতুন Receptionist ${staff.name} SmartCare-এ যুক্ত হয়েছেন।`,
+          type: 'system'
+        }))
+      );
+    }
+
     res.status(201).json({
       success: true,
       message: 'Receptionist account created successfully',
@@ -72,4 +90,3 @@ router.post('/', protect, allowRoles('admin'), async (req, res, next) => {
 });
 
 export default router;
-

@@ -1,5 +1,6 @@
 
 import express from 'express';
+import notificationRoutes from './routes/notifications.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -51,6 +52,7 @@ app.use('/api/v1/doctors', doctorRoutes);
 app.use('/api/v1/patients', patientRoutes);
 app.use('/api/v1/appointments', appointmentRoutes);
 app.use('/api/v1/staff', staffRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

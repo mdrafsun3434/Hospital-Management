@@ -3,6 +3,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import Notification from '../models/Notification.js';
 import { protect, allowRoles } from '../middleware/auth.js';
 
 const router = Router();
@@ -84,6 +85,23 @@ router.post(
         role: 'patient',
         status: 'active'
       });
+
+      // Notify all admins and receptionists
+      const staffUsers = await User.find({
+        role: { $in: ['admin', 'receptionist'] },
+        status: 'active'
+      }).select('_id');
+
+      if (staffUsers.length > 0) {
+        await Notification.insertMany(
+          staffUsers.map(staff => ({
+            userId: staff._id,
+            title: 'New Patient Added',
+            message: `নতুন Patient ${patient.name} SmartCare-এ যুক্ত হয়েছেন।`,
+            type: 'system'
+          }))
+        );
+      }
 
       const data = {
         _id: patient._id,
